@@ -17,7 +17,7 @@ Parameters:
   MonthlyBudgetLimitUSD:
     Type: Number
     Default: 5
-    Description: Monthly AWS Budget threshold in USD (Rule 5 - Billing Alert on Day 1)
+    Description: Monthly AWS Budget threshold in USD
 
 Globals:
   Function:
@@ -451,7 +451,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub lumina-high-api-requests-${EnvironmentName}
-      AlarmDescription: Triggers when API Gateway receives > 100 requests in 1 minute (great for load-test demo)
+      AlarmDescription: Triggers when API Gateway receives more than 100 requests in 1 minute
       Namespace: AWS/ApiGateway
       MetricName: Count
       Dimensions:

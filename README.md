@@ -1,92 +1,83 @@
-# Lumina Learn — Cloud-Native E-Learning Platform (SET 472, Idea 12)
+# Lumina Learn — E-Learning Platform on AWS
 
-A humanized, serverless e-learning platform built on **AWS** featuring **CloudFront CDN video streaming**, **quizzes with encouraging feedback**, **progress tracking**, and **automated PDF certificates**.
+**Course:** Cloud Computing (SET 472) — Egyptian Chinese University  
+**Topic:** E-Learning Platform (Video Streaming via CDN, Quizzes, Progress Tracking, and Certificates)
 
-## AWS Architecture Overview
-| Requirement | AWS Service | Implementation |
-| :--- | :--- | :--- |
-| **Live Deployment (Frontend)** | **Amazon S3 + CloudFront** | Private S3 bucket (AES-256) served globally over HTTPS via CloudFront OAC |
-| **Video Streaming CDN** | **Amazon S3 + CloudFront** | Private Media bucket (`videos/*`) delivered via CloudFront CDN |
-| **Backend Compute (FaaS)** | **API Gateway + AWS Lambda** | Node.js 20 serverless API (`courses`, `videos`, `progress`, `quizzes`, `certificates`) |
-| **Managed Database** | **Amazon DynamoDB** | On-demand tables (`Courses`, `Progress`, `Certificates`) with encryption at rest |
-| **Security & Auth** | **Amazon Cognito + IAM** | Cognito User Pool JWT Authorizer + least-privilege IAM policy per Lambda |
-| **Monitoring & Alerts** | **CloudWatch + SNS + Budgets** | Custom CloudWatch Dashboard, High-Traffic & Error Alarms → SNS email, `$5` monthly AWS Budget |
-| **Automation** | **AWS SAM + GitHub Actions** | Full Infrastructure as Code (`infra/template.yaml`) + CI/CD (`.github/workflows/deploy.yml`) |
+## Overview
+Lumina Learn is a serverless e-learning web application deployed on Amazon Web Services (AWS). Students can sign in, stream course videos through Amazon CloudFront, take auto-graded quizzes, track their progress across lessons, and download PDF completion certificates.
 
----
+## Architecture & AWS Services
+- **Frontend Hosting:** Amazon S3 (private bucket, AES-256 encryption) + Amazon CloudFront (HTTPS with Origin Access Control)
+- **Video Streaming CDN:** Amazon S3 media bucket + Amazon CloudFront
+- **Backend API:** Amazon API Gateway (HTTP API) + AWS Lambda (Node.js 20)
+- **Database:** Amazon DynamoDB (`Courses`, `Progress`, `Certificates` tables with encryption at rest)
+- **Authentication & Security:** Amazon Cognito User Pool (JWT Authorizer, `Students` and `Instructors` groups) + least-privilege IAM roles per Lambda function
+- **Monitoring & Alerts:** Amazon CloudWatch Dashboard, CloudWatch Alarms, Amazon SNS email notifications, and an AWS Monthly Budget alert
+- **Automation:** AWS SAM (`infra/template.yaml`) and GitHub Actions (`.github/workflows/deploy.yml`)
 
-## Project Structure
+## Repository Structure
 ```text
-├── frontend/                  # Humanized React + Vite SPA
-├── backend/                   # Node.js 20 AWS Lambda handlers + DynamoDB seed script
-├── infra/                     # AWS SAM (CloudFormation) IaC template
-├── load-test/                 # k6 load test script for scalability proof
-└── .github/workflows/         # GitHub Actions CI/CD pipeline
+├── frontend/               # React + Vite web application
+├── backend/                # Node.js 20 Lambda handlers and DynamoDB seed script
+├── infra/                  # AWS SAM (CloudFormation) infrastructure template
+├── load-test/              # k6 load testing script
+└── .github/workflows/      # GitHub Actions CI/CD workflow
 ```
 
----
+## Deployment
 
-## Deployment Guide
+### Prerequisites
+- Node.js 20+
+- AWS CLI and AWS SAM CLI
+- An AWS account with an IAM user configured for deployment
 
-### Option 1: Automated Deployment via GitHub Actions (Recommended — No Local AWS CLI Needed)
-1. Create a **least-privilege IAM user** in AWS Console (or use your student IAM credentials) and generate an Access Key.
-2. Push this folder to a **GitHub repository**.
-3. In GitHub → **Settings → Secrets and variables → Actions**, add:
-   - `AWS_ACCESS_KEY_ID`
-   - `AWS_SECRET_ACCESS_KEY`
-   - `ALERT_EMAIL` (your email for CloudWatch + Budget alerts)
-4. Push to `main` (or trigger **Deploy Lumina E-Learning to AWS** in the **Actions** tab).
-5. Confirm the **SNS subscription email** AWS sends you so alerts work during the demo.
+### 1. Deploy via GitHub Actions (CI/CD)
+Add the following repository secrets under **Settings → Secrets and variables → Actions**:
+- `AWS_ACCESS_KEY_ID`
+- `AWS_SECRET_ACCESS_KEY`
+- `ALERT_EMAIL`
 
-### Option 2: Manual Deployment from Your Computer
-Install [Node.js 20](https://nodejs.org/), [AWS CLI](https://aws.amazon.com/cli/), and [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html), then run:
+Pushing to `main` automatically builds and deploys the AWS SAM stack, builds the React frontend with the generated stack outputs, syncs the build to S3, and invalidates the CloudFront cache.
 
-```powershell
-# 1. Authenticate locally (never commit keys to Git)
+### 2. Deploy Manually with AWS SAM
+```bash
 aws configure
 
-# 2. Install backend packages & deploy AWS stack
 cd backend
 npm install --omit=dev
-cd ..\infra
+
+cd ../infra
 sam build --template-file template.yaml
 sam deploy --guided
+```
 
-# 3. Seed DynamoDB with sample courses & quizzes
-cd ..\backend
-$env:COURSES_TABLE="lumina-courses-prod"
-$env:AWS_REGION="eu-central-1"
-npm run seed
+Seed the DynamoDB `Courses` table:
+```bash
+cd ../backend
+COURSES_TABLE=lumina-courses-prod AWS_REGION=eu-central-1 npm run seed
+```
 
-# 4. Upload sample MP4 videos to the Media S3 bucket (optional; fallback streams work automatically)
-aws s3 cp your-video.mp4 s3://<MediaBucketName>/videos/cloud-foundations-1.mp4
-
-# 5. Build & upload the frontend to S3 + invalidate CloudFront
-cd ..\frontend
-copy .env.example .env   # Fill in ApiEndpoint, CognitoClientId, MediaCdnUrl from sam deploy outputs
+Build and upload the frontend:
+```bash
+cd ../frontend
+cp .env.example .env
+# Populate VITE_API_URL, VITE_COGNITO_CLIENT_ID, and VITE_MEDIA_CDN_URL from stack outputs
 npm install
 npm run build
 aws s3 sync dist s3://<FrontendBucketName> --delete
 aws cloudfront create-invalidation --distribution-id <FrontendDistributionId> --paths "/*"
 ```
 
----
-
-## Proving Scalability (Load Test for Report & Live Demo)
-Install [k6](https://k6.io/) and run:
-```powershell
+## Load Testing
+Run the k6 load test against the deployed API Gateway endpoint:
+```bash
 k6 run -e API_URL=https://<ApiEndpoint> load-test/load_test.js
 ```
-Open **Amazon CloudWatch → Dashboards → `Lumina-ELearning-Dashboard-prod`** to capture screenshots of:
-- API Gateway request spike
-- Lambda automatic concurrency scaling
-- `lumina-high-api-requests-prod` alarm entering `ALARM` state and emailing you via SNS
+Metrics and alerts can be observed in the CloudWatch dashboard (`Lumina-ELearning-Dashboard-prod`).
 
----
-
-## Clean Up After Grading (Rule 5)
-Empty the two S3 buckets first, then delete the CloudFormation stack:
-```powershell
+## Teardown
+To remove all AWS resources after evaluation:
+```bash
 aws s3 rm s3://<FrontendBucketName> --recursive
 aws s3 rm s3://<MediaBucketName> --recursive
 sam delete --stack-name lumina-elearning-prod
