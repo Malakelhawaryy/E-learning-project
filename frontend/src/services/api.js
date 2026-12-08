@@ -50,6 +50,21 @@ export async function signUpWithCognito(name, email, password) {
   });
 }
 
+export async function confirmSignUpWithCognito(email, code) {
+  return cognitoRequest('ConfirmSignUp', {
+    ClientId: COGNITO_CLIENT_ID,
+    Username: email,
+    ConfirmationCode: code.trim(),
+  });
+}
+
+export async function resendConfirmationCode(email) {
+  return cognitoRequest('ResendConfirmationCode', {
+    ClientId: COGNITO_CLIENT_ID,
+    Username: email,
+  });
+}
+
 async function apiFetch(path, { method = 'GET', token, body } = {}) {
   const res = await fetch(`${API_URL}${path}`, {
     method,

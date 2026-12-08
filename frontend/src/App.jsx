@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
+  confirmSignUpWithCognito,
   fetchCourses,
   fetchLessonVideo,
   fetchProgress,
   isLiveAwsConfigured,
   requestCertificate,
+  resendConfirmationCode,
   saveLessonProgress,
   signInWithCognito,
   signUpWithCognito,
@@ -20,8 +22,8 @@ function getGreeting() {
 
 export default function App() {
   const [user, setUser] = useState(null);
-  const [authMode, setAuthMode] = useState('signin');
-  const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
+  const [authMode, setAuthMode] = useState('signin'); // signin | signup | confirm
+  const [authForm, setAuthForm] = useState({ name: '', email: '', password: '', code: '' });
   const [authError, setAuthError] = useState('');
 
   const [courses, setCourses] = useState([]);
@@ -64,12 +66,36 @@ export default function App() {
     try {
       if (authMode === 'signup') {
         await signUpWithCognito(authForm.name, authForm.email, authForm.password);
-        showToast('Account created! Check your email for the verification code, then sign in.');
-        setAuthMode('signin');
+        showToast('We sent a 6-digit verification code to your email.');
+        setAuthMode('confirm');
+      } else if (authMode === 'confirm') {
+        await confirmSignUpWithCognito(authForm.email, authForm.code);
+        showToast('Email verified! Signing you in...');
+        if (authForm.password) {
+          const signedIn = await signInWithCognito(authForm.email, authForm.password);
+          setUser(signedIn);
+        } else {
+          setAuthMode('signin');
+        }
       } else {
         const signedIn = await signInWithCognito(authForm.email, authForm.password);
         setUser(signedIn);
       }
+    } catch (err) {
+      if (err.message && err.message.toLowerCase().includes('not confirmed')) {
+        setAuthMode('confirm');
+        setAuthError('Your account is waiting for the 6-digit code sent to your email.');
+      } else {
+        setAuthError(err.message);
+      }
+    }
+  }
+
+  async function handleResendCode() {
+    setAuthError('');
+    try {
+      await resendConfirmationCode(authForm.email);
+      showToast('A fresh verification code was sent to your email.');
     } catch (err) {
       setAuthError(err.message);
     }
@@ -161,27 +187,52 @@ export default function App() {
                   onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
                   required
                 />
-                <input
-                  className="input-field"
-                  type="password"
-                  placeholder="Password (min 8 chars, upper + number)"
-                  value={authForm.password}
-                  onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
-                  required
-                />
+                {authMode !== 'confirm' && (
+                  <input
+                    className="input-field"
+                    type="password"
+                    placeholder="Password (min 8 chars, upper + number)"
+                    value={authForm.password}
+                    onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+                    required
+                  />
+                )}
+                {authMode === 'confirm' && (
+                  <input
+                    className="input-field"
+                    placeholder="Enter 6-digit verification code from email"
+                    value={authForm.code}
+                    onChange={(e) => setAuthForm({ ...authForm, code: e.target.value })}
+                    required
+                  />
+                )}
                 {authError && (
                   <div className="feedback-banner hint">{authError}</div>
                 )}
                 <button className="btn btn-primary" type="submit">
-                  {authMode === 'signup' ? 'Create my account' : 'Sign in with Cognito'}
+                  {authMode === 'signup'
+                    ? 'Create my account'
+                    : authMode === 'confirm'
+                    ? 'Verify email & continue'
+                    : 'Sign in'}
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')}
-                >
-                  {authMode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in'}
-                </button>
+                {authMode === 'confirm' ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={handleResendCode}
+                  >
+                    Resend verification code
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')}
+                  >
+                    {authMode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in'}
+                  </button>
+                )}
               </form>
             ) : (
               <div style={{ display: 'grid', gap: 14 }}>
