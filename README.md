@@ -54,7 +54,7 @@ sam deploy --guided
 Seed the DynamoDB `Courses` table:
 ```bash
 cd ../backend
-COURSES_TABLE=lumina-courses-prod AWS_REGION=us-east-1 npm run seed
+COURSES_TABLE=lumina-courses-prod AWS_REGION=eu-north-1 npm run seed
 ```
 
 Build and upload the frontend:

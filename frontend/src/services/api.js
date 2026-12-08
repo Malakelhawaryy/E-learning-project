@@ -1,7 +1,7 @@
 import { DEMO_COURSES } from '../data/demoCourses';
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
-const AWS_REGION = import.meta.env.VITE_AWS_REGION || 'us-east-1';
+const AWS_REGION = import.meta.env.VITE_AWS_REGION || 'eu-north-1';
 const COGNITO_CLIENT_ID = import.meta.env.VITE_COGNITO_CLIENT_ID || '';
 
 export const isLiveAwsConfigured = Boolean(API_URL && COGNITO_CLIENT_ID);
