@@ -35,6 +35,14 @@ jobs:
         working-directory: backend
         run: npm install --omit=dev
 
+      - name: Clean up rolled-back stack if needed
+        run: |
+          STATUS=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].StackStatus" --output text 2>/dev/null || echo "NONE")
+          if [ "$STATUS" = "ROLLBACK_COMPLETE" ]; then
+            aws cloudformation delete-stack --stack-name "$STACK_NAME"
+            aws cloudformation wait stack-delete-complete --stack-name "$STACK_NAME"
+          fi
+
       - name: Build and deploy AWS SAM stack
         working-directory: infra
         run: |
@@ -61,8 +69,6 @@ jobs:
           echo "api_url=$(get_output ApiEndpoint)" >> $GITHUB_OUTPUT
           echo "cognito_client_id=$(get_output CognitoClientId)" >> $GITHUB_OUTPUT
           echo "frontend_bucket=$(get_output FrontendBucketName)" >> $GITHUB_OUTPUT
-          echo "frontend_dist_id=$(get_output FrontendDistributionId)" >> $GITHUB_OUTPUT
-          echo "media_cdn_url=$(get_output MediaCdnUrl)" >> $GITHUB_OUTPUT
           echo "frontend_url=$(get_output FrontendUrl)" >> $GITHUB_OUTPUT
           echo "courses_table=$(get_output CoursesTableName)" >> $GITHUB_OUTPUT
 
@@ -79,20 +85,13 @@ jobs:
           VITE_API_URL: ${{ steps.stack.outputs.api_url }}
           VITE_AWS_REGION: ${{ env.AWS_REGION }}
           VITE_COGNITO_CLIENT_ID: ${{ steps.stack.outputs.cognito_client_id }}
-          VITE_MEDIA_CDN_URL: ${{ steps.stack.outputs.media_cdn_url }}
         run: |
           npm install
           npm run build
 
-      - name: Sync frontend build to private S3 bucket
+      - name: Sync frontend build to S3 website bucket
         run: |
           aws s3 sync frontend/dist "s3://${{ steps.stack.outputs.frontend_bucket }}" --delete
-
-      - name: Invalidate CloudFront cache
-        run: |
-          aws cloudfront create-invalidation \
-            --distribution-id "${{ steps.stack.outputs.frontend_dist_id }}" \
-            --paths "/*"
 
       - name: Print live public URL
         run: |

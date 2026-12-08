@@ -29,7 +29,6 @@ Globals:
         PROGRESS_TABLE: !Ref ProgressTable
         CERTIFICATES_TABLE: !Ref CertificatesTable
         MEDIA_BUCKET: !Ref MediaBucket
-        MEDIA_CDN_DOMAIN: !GetAtt MediaDistribution.DomainName
         ENVIRONMENT: !Ref EnvironmentName
 
 Resources:
@@ -146,7 +145,7 @@ Resources:
             ProjectionType: ALL
 
   # ============================================================================
-  # 3. OBJECT STORAGE (Private S3 Buckets - Encrypted at Rest)
+  # 3. OBJECT STORAGE (S3 Static Website Frontend + Private Encrypted Media)
   # ============================================================================
   FrontendBucket:
     Type: AWS::S3::Bucket
@@ -155,11 +154,14 @@ Resources:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: index.html
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
-        BlockPublicPolicy: true
+        BlockPublicPolicy: false
         IgnorePublicAcls: true
-        RestrictPublicBuckets: true
+        RestrictPublicBuckets: false
 
   MediaBucket:
     Type: AWS::S3::Bucket
@@ -180,75 +182,6 @@ Resources:
             AllowedOrigins: ['*']
             MaxAge: 3600
 
-  # ============================================================================
-  # 4. CDN (Amazon CloudFront with Origin Access Control)
-  # ============================================================================
-  FrontendOAC:
-    Type: AWS::CloudFront::OriginAccessControl
-    Properties:
-      OriginAccessControlConfig:
-        Name: !Sub lumina-frontend-oac-${EnvironmentName}
-        OriginAccessControlOriginType: s3
-        SigningBehavior: always
-        SigningProtocol: sigv4
-
-  MediaOAC:
-    Type: AWS::CloudFront::OriginAccessControl
-    Properties:
-      OriginAccessControlConfig:
-        Name: !Sub lumina-media-oac-${EnvironmentName}
-        OriginAccessControlOriginType: s3
-        SigningBehavior: always
-        SigningProtocol: sigv4
-
-  FrontendDistribution:
-    Type: AWS::CloudFront::Distribution
-    Properties:
-      DistributionConfig:
-        Enabled: true
-        Comment: Lumina E-Learning Frontend SPA
-        DefaultRootObject: index.html
-        PriceClass: PriceClass_100
-        Origins:
-          - Id: FrontendS3Origin
-            DomainName: !GetAtt FrontendBucket.RegionalDomainName
-            OriginAccessControlId: !GetAtt FrontendOAC.Id
-            S3OriginConfig: {}
-        DefaultCacheBehavior:
-          TargetOriginId: FrontendS3Origin
-          ViewerProtocolPolicy: redirect-to-https
-          AllowedMethods: [GET, HEAD, OPTIONS]
-          CachedMethods: [GET, HEAD]
-          Compress: true
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
-        CustomErrorResponses:
-          - ErrorCode: 403
-            ResponseCode: 200
-            ResponsePagePath: /index.html
-          - ErrorCode: 404
-            ResponseCode: 200
-            ResponsePagePath: /index.html
-
-  MediaDistribution:
-    Type: AWS::CloudFront::Distribution
-    Properties:
-      DistributionConfig:
-        Enabled: true
-        Comment: Lumina E-Learning Video Streaming CDN
-        PriceClass: PriceClass_100
-        Origins:
-          - Id: MediaS3Origin
-            DomainName: !GetAtt MediaBucket.RegionalDomainName
-            OriginAccessControlId: !GetAtt MediaOAC.Id
-            S3OriginConfig: {}
-        DefaultCacheBehavior:
-          TargetOriginId: MediaS3Origin
-          ViewerProtocolPolicy: redirect-to-https
-          AllowedMethods: [GET, HEAD, OPTIONS]
-          CachedMethods: [GET, HEAD]
-          Compress: false
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
-
   FrontendBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
@@ -256,32 +189,11 @@ Resources:
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
-          - Sid: AllowCloudFrontServicePrincipal
+          - Sid: PublicReadForStaticWebsite
             Effect: Allow
-            Principal:
-              Service: cloudfront.amazonaws.com
+            Principal: '*'
             Action: s3:GetObject
             Resource: !Sub '${FrontendBucket.Arn}/*'
-            Condition:
-              StringEquals:
-                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}'
-
-  MediaBucketPolicy:
-    Type: AWS::S3::BucketPolicy
-    Properties:
-      Bucket: !Ref MediaBucket
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Sid: AllowCloudFrontMediaRead
-            Effect: Allow
-            Principal:
-              Service: cloudfront.amazonaws.com
-            Action: s3:GetObject
-            Resource: !Sub '${MediaBucket.Arn}/videos/*'
-            Condition:
-              StringEquals:
-                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${MediaDistribution}'
 
   # ============================================================================
   # 5. SERVERLESS API (API Gateway HTTP API + Least-Privilege Lambdas)
@@ -535,11 +447,8 @@ Resources:
 
 Outputs:
   FrontendUrl:
-    Description: Public HTTPS URL of the E-Learning Platform (CloudFront)
-    Value: !Sub 'https://${FrontendDistribution.DomainName}'
-  MediaCdnUrl:
-    Description: CloudFront CDN URL for video streaming
-    Value: !Sub 'https://${MediaDistribution.DomainName}'
+    Description: Public URL of the E-Learning Platform (S3 Website)
+    Value: !GetAtt FrontendBucket.WebsiteURL
   ApiEndpoint:
     Description: API Gateway HTTP API endpoint
     Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}'
@@ -552,9 +461,6 @@ Outputs:
   FrontendBucketName:
     Description: S3 Bucket for Frontend static build
     Value: !Ref FrontendBucket
-  FrontendDistributionId:
-    Description: CloudFront Distribution ID (for CI/CD cache invalidation)
-    Value: !Ref FrontendDistribution
   MediaBucketName:
     Description: S3 Bucket for course videos and generated certificates
     Value: !Ref MediaBucket

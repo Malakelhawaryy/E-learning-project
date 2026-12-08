@@ -1,8 +1,10 @@
 const { GetCommand } = require('@aws-sdk/lib-dynamodb');
-const { docClient, jsonResponse } = require('../lib/aws');
+const { HeadObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+const { docClient, s3Client, jsonResponse } = require('../lib/aws');
 
 const COURSES_TABLE = process.env.COURSES_TABLE;
-const MEDIA_CDN_DOMAIN = process.env.MEDIA_CDN_DOMAIN;
+const MEDIA_BUCKET = process.env.MEDIA_BUCKET;
 
 exports.getStreamUrl = async (event) => {
   try {
@@ -27,18 +29,30 @@ exports.getStreamUrl = async (event) => {
       return jsonResponse(404, { message: 'Lesson not found.' });
     }
 
-    // If the lesson specifies an S3 key under videos/, stream through CloudFront CDN.
-    // Falls back to an external demo video URL when seeding without uploaded MP4s.
-    const streamUrl =
-      lesson.s3Key && MEDIA_CDN_DOMAIN
-        ? `https://${MEDIA_CDN_DOMAIN}/${lesson.s3Key.replace(/^\/+/, '')}`
-        : lesson.fallbackVideoUrl;
+    let streamUrl = lesson.fallbackVideoUrl;
+    let deliveredVia = 'HTTPS Video Stream';
+
+    if (lesson.s3Key && MEDIA_BUCKET) {
+      try {
+        await s3Client.send(
+          new HeadObjectCommand({ Bucket: MEDIA_BUCKET, Key: lesson.s3Key })
+        );
+        streamUrl = await getSignedUrl(
+          s3Client,
+          new GetObjectCommand({ Bucket: MEDIA_BUCKET, Key: lesson.s3Key }),
+          { expiresIn: 3600 }
+        );
+        deliveredVia = 'Amazon S3 Presigned HTTPS Stream';
+      } catch {
+        // Video not uploaded to S3 yet; fall back cleanly to sample stream
+      }
+    }
 
     return jsonResponse(200, {
       lessonId,
       title: lesson.title,
       streamUrl,
-      deliveredVia: lesson.s3Key ? 'Amazon CloudFront CDN' : 'Demo Fallback Stream',
+      deliveredVia,
     });
   } catch (err) {
     console.error('videos.getStreamUrl error:', err);
