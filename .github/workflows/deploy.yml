@@ -65,6 +65,14 @@ jobs:
           echo "frontend_dist_id=$(get_output FrontendDistributionId)" >> $GITHUB_OUTPUT
           echo "media_cdn_url=$(get_output MediaCdnUrl)" >> $GITHUB_OUTPUT
           echo "frontend_url=$(get_output FrontendUrl)" >> $GITHUB_OUTPUT
+          echo "courses_table=$(get_output CoursesTableName)" >> $GITHUB_OUTPUT
+
+      - name: Seed sample courses into DynamoDB
+        working-directory: backend
+        env:
+          COURSES_TABLE: ${{ steps.stack.outputs.courses_table }}
+          AWS_REGION: ${{ env.AWS_REGION }}
+        run: npm run seed
 
       - name: Build React frontend with live AWS outputs
         working-directory: frontend
@@ -78,7 +86,8 @@ jobs:
           npm run build
 
       - name: Sync frontend build to private S3 bucket
-        run: aws s3 sync frontend/dist "s3://${{ steps.stack.outputs.frontend_bucket }}" --delete
+        run: |
+          aws s3 sync frontend/dist "s3://${{ steps.stack.outputs.frontend_bucket }}" --delete
 
       - name: Invalidate CloudFront cache
         run: |
@@ -87,4 +96,5 @@ jobs:
             --paths "/*"
 
       - name: Print live public URL
-        run: echo "Live E-Learning Platform URL: ${{ steps.stack.outputs.frontend_url }}"
+        run: |
+          echo "Live E-Learning Platform URL: ${{ steps.stack.outputs.frontend_url }}"
