@@ -817,197 +817,105 @@ export default function App() {
               )}
             </div>
 
-            <div className="studio-grid">
-              {/* Card 1: Publish New Course */}
-              <div className="card">
-                <h2 style={{ fontSize: 20, marginBottom: 14 }}>1. Publish a New Course</h2>
-                <form onSubmit={handleCreateCourse} className="form-stack">
+            {/* Publish New Course Card */}
+            <div className="card" style={{ maxWidth: 680 }}>
+              <h2 style={{ fontSize: 20, marginBottom: 14 }}>Publish a New Course</h2>
+              <form onSubmit={handleCreateCourse} className="form-stack">
+                <div>
+                  <label className="field-label">Course Title</label>
+                  <input
+                    className="input-field"
+                    placeholder="e.g. Distributed Systems Engineering"
+                    value={newCourseForm.title}
+                    onChange={(e) =>
+                      setNewCourseForm({ ...newCourseForm, title: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="field-label">Short Description</label>
+                  <input
+                    className="input-field"
+                    placeholder="What will students learn?"
+                    value={newCourseForm.subtitle}
+                    onChange={(e) =>
+                      setNewCourseForm({ ...newCourseForm, subtitle: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   <div>
-                    <label className="field-label">Course Title</label>
-                    <input
-                      className="input-field"
-                      placeholder="e.g. Distributed Systems Engineering"
-                      value={newCourseForm.title}
+                    <label className="field-label">Category</label>
+                    <select
+                      className="select-field"
+                      value={newCourseForm.category}
                       onChange={(e) =>
-                        setNewCourseForm({ ...newCourseForm, title: e.target.value })
+                        setNewCourseForm({ ...newCourseForm, category: e.target.value })
                       }
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="field-label">Short Description</label>
-                    <input
-                      className="input-field"
-                      placeholder="What will students learn?"
-                      value={newCourseForm.subtitle}
-                      onChange={(e) =>
-                        setNewCourseForm({ ...newCourseForm, subtitle: e.target.value })
-                      }
-                      required
-                    />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label className="field-label">Category</label>
-                      <select
-                        className="select-field"
-                        value={newCourseForm.category}
-                        onChange={(e) =>
-                          setNewCourseForm({ ...newCourseForm, category: e.target.value })
-                        }
-                      >
-                        {CATEGORIES.filter((c) => c !== 'All').map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="field-label">Difficulty</label>
-                      <select
-                        className="select-field"
-                        value={newCourseForm.level}
-                        onChange={(e) =>
-                          setNewCourseForm({ ...newCourseForm, level: e.target.value })
-                        }
-                      >
-                        <option value="Beginner">Beginner</option>
-                        <option value="Intermediate">Intermediate</option>
-                        <option value="Advanced">Advanced</option>
-                      </select>
-                    </div>
+                    >
+                      {CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
-                    <label className="field-label">First Lesson Title</label>
-                    <input
-                      className="input-field"
-                      value={newCourseForm.firstLessonTitle}
+                    <label className="field-label">Difficulty</label>
+                    <select
+                      className="select-field"
+                      value={newCourseForm.level}
                       onChange={(e) =>
-                        setNewCourseForm({ ...newCourseForm, firstLessonTitle: e.target.value })
+                        setNewCourseForm({ ...newCourseForm, level: e.target.value })
                       }
-                      required
-                    />
+                    >
+                      <option value="Beginner">Beginner</option>
+                      <option value="Intermediate">Intermediate</option>
+                      <option value="Advanced">Advanced</option>
+                    </select>
                   </div>
-                  <div className="upload-box">
-                    <label className="field-label">
-                      Upload Lesson MP4 Video directly to Amazon S3
-                    </label>
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm"
-                      onChange={(e) => setNewCourseFile(e.target.files?.[0] || null)}
-                    />
-                    <div style={{ margin: '10px 0 6px', color: 'var(--ink-muted)' }}>
-                      — OR paste a YouTube / MP4 link —
-                    </div>
-                    <input
-                      className="input-field"
-                      placeholder="https://www.youtube.com/watch?v=..."
-                      value={newCourseForm.firstLessonVideoUrl}
-                      onChange={(e) =>
-                        setNewCourseForm({
-                          ...newCourseForm,
-                          firstLessonVideoUrl: e.target.value,
-                        })
-                      }
-                    />
+                </div>
+                <div>
+                  <label className="field-label">First Lesson Title</label>
+                  <input
+                    className="input-field"
+                    value={newCourseForm.firstLessonTitle}
+                    onChange={(e) =>
+                      setNewCourseForm({ ...newCourseForm, firstLessonTitle: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+                <div className="upload-box">
+                  <label className="field-label">
+                    Upload Lesson MP4 Video directly to Amazon S3
+                  </label>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm"
+                    onChange={(e) => setNewCourseFile(e.target.files?.[0] || null)}
+                  />
+                  <div style={{ margin: '10px 0 6px', color: 'var(--ink-muted)' }}>
+                    — OR paste a YouTube / MP4 link —
                   </div>
-                  <button className="btn btn-primary" type="submit" disabled={uploading}>
-                    {uploading ? 'Uploading & Publishing...' : 'Publish Course'}
-                  </button>
-                </form>
-              </div>
-
-              {/* Card 2: Add a Lesson ONLY to Your Own Courses */}
-              <div className="card">
-                <h2 style={{ fontSize: 20, marginBottom: 14 }}>
-                  2. Add Video Lesson to Your Course
-                </h2>
-                {myPublishedCourses.length === 0 ? (
-                  <p style={{ color: 'var(--ink-muted)', fontSize: 14 }}>
-                    Publish a course on the left first to add more video lessons to it. (You can
-                    only add lessons to courses you created.)
-                  </p>
-                ) : (
-                  <form onSubmit={handleAddLesson} className="form-stack">
-                    <div>
-                      <label className="field-label">Select Your Course</label>
-                      <select
-                        className="select-field"
-                        value={lessonTargetCourseId}
-                        onChange={(e) => setLessonTargetCourseId(e.target.value)}
-                        required
-                      >
-                        {myPublishedCourses.map((c) => (
-                          <option key={c.courseId} value={c.courseId}>
-                            {c.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
-                      <div>
-                        <label className="field-label">Lesson Title</label>
-                        <input
-                          className="input-field"
-                          placeholder="e.g. Lecture 2: Architecture"
-                          value={newLessonForm.title}
-                          onChange={(e) =>
-                            setNewLessonForm({ ...newLessonForm, title: e.target.value })
-                          }
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">Minutes</label>
-                        <input
-                          className="input-field"
-                          type="number"
-                          min="1"
-                          value={newLessonForm.durationMin}
-                          onChange={(e) =>
-                            setNewLessonForm({ ...newLessonForm, durationMin: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="field-label">Lesson Summary</label>
-                      <input
-                        className="input-field"
-                        placeholder="Brief overview of this lecture"
-                        value={newLessonForm.summary}
-                        onChange={(e) =>
-                          setNewLessonForm({ ...newLessonForm, summary: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="upload-box">
-                      <label className="field-label">Upload MP4 Video to Amazon S3</label>
-                      <input
-                        type="file"
-                        accept="video/mp4,video/webm"
-                        onChange={(e) => setNewLessonFile(e.target.files?.[0] || null)}
-                      />
-                      <div style={{ margin: '10px 0 6px', color: 'var(--ink-muted)' }}>
-                        — OR paste a YouTube / MP4 link —
-                      </div>
-                      <input
-                        className="input-field"
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        value={newLessonForm.videoUrl}
-                        onChange={(e) =>
-                          setNewLessonForm({ ...newLessonForm, videoUrl: e.target.value })
-                        }
-                      />
-                    </div>
-                    <button className="btn btn-primary" type="submit" disabled={uploading}>
-                      {uploading ? 'Uploading Video...' : 'Upload & Add Lesson'}
-                    </button>
-                  </form>
-                )}
-              </div>
+                  <input
+                    className="input-field"
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    value={newCourseForm.firstLessonVideoUrl}
+                    onChange={(e) =>
+                      setNewCourseForm({
+                        ...newCourseForm,
+                        firstLessonVideoUrl: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+                <button className="btn btn-primary" type="submit" disabled={uploading}>
+                  {uploading ? 'Uploading & Publishing...' : 'Publish Course'}
+                </button>
+              </form>
             </div>
           </div>
         )}

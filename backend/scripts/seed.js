@@ -339,6 +339,148 @@ const sampleCourses = [
       ],
     },
   },
+  {
+    courseId: 'distributed-systems-princeton',
+    title: 'Distributed Systems & High Availability',
+    subtitle: 'Design fault-tolerant microservices, consensus protocols, and resilient cloud backends.',
+    category: 'Cloud Computing',
+    partner: 'Princeton University',
+    instructor: 'Prof. Robert Hale',
+    rating: 4.9,
+    learnersCount: '19.8k',
+    level: 'Advanced',
+    estimatedMinutes: 22,
+    thumbnail: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80',
+    lessons: [
+      {
+        lessonId: 'pr-1',
+        title: 'Replication, Partitioning & CAP Theorem',
+        durationMin: 11,
+        summary: 'Understand consistency vs availability tradeoffs in global cloud databases.',
+        s3Key: 'videos/pr-1.mp4',
+        fallbackVideoUrl: 'https://www.youtube.com/embed/k-Yaq8AHlFA',
+      },
+      {
+        lessonId: 'pr-2',
+        title: 'Load Balancing & Horizontal Auto-Scaling',
+        durationMin: 11,
+        summary: 'How distributed cloud systems absorb sudden traffic spikes without downtime.',
+        s3Key: 'videos/pr-2.mp4',
+        fallbackVideoUrl: 'https://www.youtube.com/embed/K0Ta65OqQkY',
+      },
+    ],
+    quiz: {
+      passingScore: 70,
+      questions: [
+        {
+          id: 'p1',
+          prompt: 'What does horizontal scaling mean in cloud computing?',
+          options: [
+            'Adding more compute instances or concurrent executions to handle load',
+            'Turning off monitoring during traffic spikes',
+            'Storing all data in browser cookies',
+            'Removing load balancers',
+          ],
+          correctIndex: 0,
+          praise: 'Correct! Horizontal scaling adds capacity across multiple instances.',
+          hint: 'Review Lesson 2 on auto-scaling.',
+        },
+      ],
+    },
+  },
+  {
+    courseId: 'data-engineering-eth',
+    title: 'Cloud Data Engineering & NoSQL Modeling',
+    subtitle: 'Model high-throughput DynamoDB tables, data lakes on S3, and real-time analytics.',
+    category: 'AI & Data',
+    partner: 'ETH Zurich',
+    instructor: 'Prof. Lukas Weber',
+    rating: 4.8,
+    learnersCount: '16.5k',
+    level: 'Intermediate',
+    estimatedMinutes: 18,
+    thumbnail: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=900&q=80',
+    lessons: [
+      {
+        lessonId: 'eth-1',
+        title: 'NoSQL Partition Keys & DynamoDB Design',
+        durationMin: 9,
+        summary: 'Design single-digit millisecond queries with partition keys, sort keys, and GSIs.',
+        s3Key: 'videos/eth-1.mp4',
+        fallbackVideoUrl: 'https://www.youtube.com/embed/2k2GINpO308',
+      },
+      {
+        lessonId: 'eth-2',
+        title: 'Building Scalable Data Lakes on S3',
+        durationMin: 9,
+        summary: 'Organize, encrypt, and query structured and unstructured datasets in object storage.',
+        s3Key: 'videos/eth-2.mp4',
+        fallbackVideoUrl: 'https://www.youtube.com/embed/77lMCiiMilo',
+      },
+    ],
+    quiz: {
+      passingScore: 70,
+      questions: [
+        {
+          id: 'e1',
+          prompt: 'Which DynamoDB billing mode automatically scales read/write capacity per request?',
+          options: ['PAY_PER_REQUEST (On-Demand)', 'Manual Tape Backup', 'Static Local Disk', 'FTP Only'],
+          correctIndex: 0,
+          praise: 'Correct! On-demand mode scales instantly with traffic.',
+          hint: 'Review Lesson 1 on DynamoDB capacity.',
+        },
+      ],
+    },
+  },
+  {
+    courseId: 'cloud-networking-imperial',
+    title: 'Cloud Networking, APIs & Edge Security',
+    subtitle: 'Master HTTP APIs, CORS, TLS certificates, VPC isolation, and CDN edge routing.',
+    category: 'Cybersecurity',
+    partner: 'Imperial College London',
+    instructor: 'Dr. Oliver Bennett',
+    rating: 4.9,
+    learnersCount: '21.3k',
+    level: 'Intermediate',
+    estimatedMinutes: 20,
+    thumbnail: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=900&q=80',
+    lessons: [
+      {
+        lessonId: 'imp-1',
+        title: 'REST & HTTP APIs with API Gateway',
+        durationMin: 10,
+        summary: 'Route requests securely with JWT authorizers, rate limiting, and CORS policies.',
+        s3Key: 'videos/imp-1.mp4',
+        fallbackVideoUrl: 'https://www.youtube.com/embed/lsMQRaeKNDk',
+      },
+      {
+        lessonId: 'imp-2',
+        title: 'HTTPS, TLS Handshakes & Presigned URLs',
+        durationMin: 10,
+        summary: 'Keep media buckets private while granting temporary signed access to verified users.',
+        s3Key: 'videos/imp-2.mp4',
+        fallbackVideoUrl: 'https://www.youtube.com/embed/j9QmMEWmcfo',
+      },
+    ],
+    quiz: {
+      passingScore: 70,
+      questions: [
+        {
+          id: 'i1',
+          prompt: 'Why are presigned S3 URLs used for private course videos and certificates?',
+          options: [
+            'They grant temporary, expiring HTTPS access without making the bucket public',
+            'They permanently disable bucket encryption',
+            'They remove authentication from the API',
+            'They compress PDFs into plain text',
+          ],
+          correctIndex: 0,
+          praise: 'Correct! Presigned URLs keep private objects secure.',
+          hint: 'Revisit Lesson 2 on presigned URLs.',
+        },
+      ],
+    },
+  },
 ];
 
 async function run() {
@@ -351,7 +493,7 @@ async function run() {
     );
     console.log(`Seeded course: ${course.courseId}`);
   }
-  console.log('Done seeding DynamoDB with 6 courses!');
+  console.log('Done seeding DynamoDB with 9 courses!');
 }
 
 run().catch((err) => {
