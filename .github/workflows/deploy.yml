@@ -1,0 +1,90 @@
+name: Deploy Lumina E-Learning to AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  AWS_REGION: eu-central-1
+  STACK_NAME: lumina-elearning-prod
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up AWS SAM CLI
+        uses: aws-actions/setup-sam@v2
+
+      - name: Configure AWS credentials (from GitHub Secrets)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install --omit=dev
+
+      - name: Build and deploy AWS SAM stack
+        working-directory: infra
+        run: |
+          sam build --template-file template.yaml
+          sam deploy \
+            --stack-name "$STACK_NAME" \
+            --resolve-s3 \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --capabilities CAPABILITY_IAM \
+            --parameter-overrides \
+              EnvironmentName=prod \
+              AlertEmail="${{ secrets.ALERT_EMAIL }}" \
+              MonthlyBudgetLimitUSD=5
+
+      - name: Read CloudFormation stack outputs
+        id: stack
+        run: |
+          get_output() {
+            aws cloudformation describe-stacks \
+              --stack-name "$STACK_NAME" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" \
+              --output text
+          }
+          echo "api_url=$(get_output ApiEndpoint)" >> $GITHUB_OUTPUT
+          echo "cognito_client_id=$(get_output CognitoClientId)" >> $GITHUB_OUTPUT
+          echo "frontend_bucket=$(get_output FrontendBucketName)" >> $GITHUB_OUTPUT
+          echo "frontend_dist_id=$(get_output FrontendDistributionId)" >> $GITHUB_OUTPUT
+          echo "media_cdn_url=$(get_output MediaCdnUrl)" >> $GITHUB_OUTPUT
+          echo "frontend_url=$(get_output FrontendUrl)" >> $GITHUB_OUTPUT
+
+      - name: Build React frontend with live AWS outputs
+        working-directory: frontend
+        env:
+          VITE_API_URL: ${{ steps.stack.outputs.api_url }}
+          VITE_AWS_REGION: ${{ env.AWS_REGION }}
+          VITE_COGNITO_CLIENT_ID: ${{ steps.stack.outputs.cognito_client_id }}
+          VITE_MEDIA_CDN_URL: ${{ steps.stack.outputs.media_cdn_url }}
+        run: |
+          npm install
+          npm run build
+
+      - name: Sync frontend build to private S3 bucket
+        run: aws s3 sync frontend/dist "s3://${{ steps.stack.outputs.frontend_bucket }}" --delete
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ steps.stack.outputs.frontend_dist_id }}" \
+            --paths "/*"
+
+      - name: Print live public URL
+        run: echo "Live E-Learning Platform URL: ${{ steps.stack.outputs.frontend_url }}"

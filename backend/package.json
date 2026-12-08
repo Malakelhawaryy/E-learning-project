@@ -1,0 +1,16 @@
+{
+  "name": "lumina-elearning-backend",
+  "version": "1.0.0",
+  "description": "Serverless Node.js AWS Lambda backend for Lumina E-Learning Platform",
+  "private": true,
+  "scripts": {
+    "seed": "node scripts/seed.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.600.0",
+    "@aws-sdk/client-s3": "^3.600.0",
+    "@aws-sdk/lib-dynamodb": "^3.600.0",
+    "@aws-sdk/s3-request-presigner": "^3.600.0",
+    "pdfkit": "^0.15.0"
+  }
+}
