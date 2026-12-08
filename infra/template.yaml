@@ -178,8 +178,9 @@ Resources:
       CorsConfiguration:
         CorsRules:
           - AllowedHeaders: ['*']
-            AllowedMethods: [GET, HEAD]
+            AllowedMethods: [GET, HEAD, PUT]
             AllowedOrigins: ['*']
+            ExposedHeaders: [ETag]
             MaxAge: 3600
 
   FrontendBucketPolicy:
@@ -343,6 +344,37 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /certificates
             Method: GET
+
+  InstructorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handlers/instructor.handler
+      Description: Allows instructors to create courses, add lessons, and get S3 video upload URLs
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CoursesTable
+        - S3CrudPolicy:
+            BucketName: !Ref MediaBucket
+      Events:
+        CreateCourse:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /courses
+            Method: POST
+        AddLesson:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /courses/{courseId}/lessons
+            Method: POST
+        GetUploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /instructor/upload-url
+            Method: POST
 
   # ============================================================================
   # 6. MONITORING, ALERTS & BILLING GUARDRAIL (CloudWatch + SNS + Budgets)

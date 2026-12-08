@@ -6,6 +6,20 @@ const COGNITO_CLIENT_ID = import.meta.env.VITE_COGNITO_CLIENT_ID || '';
 
 export const isLiveAwsConfigured = Boolean(API_URL && COGNITO_CLIENT_ID);
 
+export function normalizeVideoUrl(url = '') {
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  const watchMatch = trimmed.match(/youtube\.com\/watch\?v=([a-zA-Z0-9_-]+)/);
+  if (watchMatch) return `https://www.youtube.com/embed/${watchMatch[1]}`;
+  const shortMatch = trimmed.match(/youtu\.be\/([a-zA-Z0-9_-]+)/);
+  if (shortMatch) return `https://www.youtube.com/embed/${shortMatch[1]}`;
+  return trimmed;
+}
+
+export function isEmbedVideo(url = '') {
+  return /youtube\.com\/embed|vimeo\.com\/video/i.test(url);
+}
+
 async function cognitoRequest(target, payload) {
   const res = await fetch(`https://cognito-idp.${AWS_REGION}.amazonaws.com/`, {
     method: 'POST',
@@ -86,7 +100,8 @@ export async function fetchCourses(user) {
     const data = await apiFetch('/courses');
     return data.courses || [];
   }
-  return DEMO_COURSES;
+  const custom = JSON.parse(localStorage.getItem('lumina_custom_courses') || '[]');
+  return [...custom, ...DEMO_COURSES];
 }
 
 export async function fetchProgress(user) {
@@ -110,19 +125,18 @@ export async function fetchLessonVideo(user, courseId, lesson) {
   return {
     lessonId: lesson.lessonId,
     title: lesson.title,
-    streamUrl: lesson.fallbackVideoUrl,
-    deliveredVia: 'Preview Stream (CloudFront when deployed)',
+    streamUrl: normalizeVideoUrl(lesson.fallbackVideoUrl),
+    deliveredVia: 'Preview Video Stream',
   };
 }
 
 export async function saveLessonProgress(user, course, lessonId, currentMap) {
   if (user?.mode === 'aws') {
-    const data = await apiFetch(`/progress/${course.courseId}`, {
+    return apiFetch(`/progress/${course.courseId}`, {
       method: 'POST',
       token: user.token,
       body: { lessonId, completed: true },
     });
-    return data;
   }
 
   const existing = currentMap[course.courseId] || {
@@ -152,8 +166,8 @@ export async function saveLessonProgress(user, course, lessonId, currentMap) {
     progress: updated,
     encouragement:
       completedLessons.length === course.lessons.length
-        ? 'You finished every lesson! Take the quick quiz to unlock your certificate.'
-        : `Nice work — ${completedLessons.length} of ${course.lessons.length} lessons done.`,
+        ? 'All lessons completed! Take the quiz to earn your certificate.'
+        : `Great progress — ${completedLessons.length} of ${course.lessons.length} lessons completed.`,
   };
 }
 
@@ -208,7 +222,7 @@ export async function submitCourseQuiz(user, course, answers, currentMap) {
     feedback,
     message: passed
       ? `Well done! You scored ${score}% and passed the quiz.`
-      : `You scored ${score}% — almost there! Review the hints below and try again.`,
+      : `You scored ${score}% — review the hints below and try again.`,
     progress: updated,
   };
 }
@@ -236,4 +250,113 @@ export async function requestCertificate(user, course) {
     },
     message: 'Congratulations! Your certificate is ready.',
   };
+}
+
+export async function uploadVideoToS3(user, courseId, file) {
+  if (user?.mode === 'aws') {
+    const { uploadUrl, s3Key } = await apiFetch('/instructor/upload-url', {
+      method: 'POST',
+      token: user.token,
+      body: {
+        courseId: courseId || 'instructor-course',
+        fileName: file.name,
+        contentType: file.type || 'video/mp4',
+      },
+    });
+
+    const uploadRes = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type || 'video/mp4' },
+      body: file,
+    });
+
+    if (!uploadRes.ok) {
+      throw new Error('Failed to upload video file to Amazon S3.');
+    }
+
+    return { s3Key };
+  }
+
+  // Local preview fallback using object URL
+  return { localVideoUrl: URL.createObjectURL(file) };
+}
+
+export async function createInstructorCourse(user, payload) {
+  const normalizedPayload = {
+    ...payload,
+    firstLessonVideoUrl: normalizeVideoUrl(payload.firstLessonVideoUrl),
+  };
+
+  if (user?.mode === 'aws') {
+    return apiFetch('/courses', {
+      method: 'POST',
+      token: user.token,
+      body: normalizedPayload,
+    });
+  }
+
+  const courseId = `custom-${Date.now()}`;
+  const newCourse = {
+    courseId,
+    title: normalizedPayload.title,
+    subtitle: normalizedPayload.subtitle || 'Created in Instructor Studio.',
+    category: normalizedPayload.category || 'Cloud Computing',
+    partner: 'Egyptian Chinese University',
+    instructor: user.name,
+    rating: 4.9,
+    learnersCount: '1',
+    level: normalizedPayload.level || 'Beginner',
+    estimatedMinutes: 10,
+    thumbnail:
+      normalizedPayload.thumbnail ||
+      'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80',
+    lessons: [
+      {
+        lessonId: `${courseId}-1`,
+        title: normalizedPayload.firstLessonTitle || 'Lesson 1',
+        durationMin: 10,
+        summary: normalizedPayload.firstLessonSummary || 'Course introduction.',
+        fallbackVideoUrl:
+          normalizedPayload.firstLessonVideoUrl ||
+          'https://www.youtube.com/embed/ulprqHHWlng',
+      },
+    ],
+    quiz: {
+      passingScore: 70,
+      questions: [
+        {
+          id: 'q1',
+          prompt: `What is the core focus of ${normalizedPayload.title}?`,
+          options: [
+            'Hands-on mastery of the course concepts',
+            'Skipping lessons',
+            'Unrelated topics',
+          ],
+          correctIndex: 0,
+          praise: 'Correct!',
+          hint: 'Review Lesson 1.',
+        },
+      ],
+    },
+  };
+  const existing = JSON.parse(localStorage.getItem('lumina_custom_courses') || '[]');
+  localStorage.setItem('lumina_custom_courses', JSON.stringify([newCourse, ...existing]));
+  return { course: newCourse, message: 'Course published!' };
+}
+
+export async function addInstructorLesson(user, courseId, payload) {
+  const normalizedPayload = {
+    ...payload,
+    videoUrl: normalizeVideoUrl(payload.videoUrl),
+  };
+
+  if (user?.mode === 'aws') {
+    return apiFetch(`/courses/${courseId}/lessons`, {
+      method: 'POST',
+      token: user.token,
+      body: normalizedPayload,
+    });
+  }
+
+  return { message: 'Lesson added in preview mode!' };
 }
