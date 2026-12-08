@@ -4,7 +4,7 @@ version = 0.1
 stack_name = "lumina-elearning-prod"
 resolve_s3 = true
 s3_prefix = "lumina-elearning-prod"
-region = "eu-central-1"
+region = "us-east-1"
 confirm_changeset = true
 capabilities = "CAPABILITY_IAM"
 parameter_overrides = "EnvironmentName=\"prod\" AlertEmail=\"student@example.com\" MonthlyBudgetLimitUSD=\"5\""
