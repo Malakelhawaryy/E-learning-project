@@ -213,6 +213,7 @@ Resources:
           - GET
           - POST
           - PUT
+          - DELETE
           - OPTIONS
       Auth:
         DefaultAuthorizer: CognitoJwtAuthorizer
@@ -375,6 +376,12 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /instructor/upload-url
             Method: POST
+        DeleteCourse:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /courses/{courseId}
+            Method: DELETE
 
   # ============================================================================
   # 6. MONITORING, ALERTS & BILLING GUARDRAIL (CloudWatch + SNS + Budgets)

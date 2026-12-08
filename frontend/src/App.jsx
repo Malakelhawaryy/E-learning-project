@@ -3,6 +3,7 @@ import {
   addInstructorLesson,
   confirmSignUpWithCognito,
   createInstructorCourse,
+  deleteInstructorCourse,
   fetchCourses,
   fetchLessonVideo,
   fetchProgress,
@@ -43,7 +44,7 @@ export default function App() {
   const [activeCourse, setActiveCourse] = useState(null);
   const [activeLesson, setActiveLesson] = useState(null);
   const [videoInfo, setVideoInfo] = useState(null);
-  const [lessonTab, setLessonTab] = useState('overview'); // overview | notes
+  const [lessonTab, setLessonTab] = useState('overview');
   const [notes, setNotes] = useState('');
 
   const [quizAnswers, setQuizAnswers] = useState({});
@@ -77,6 +78,11 @@ export default function App() {
     setTimeout(() => setToast(''), 3800);
   }
 
+  const myPublishedCourses = useMemo(() => {
+    if (!user) return [];
+    return courses.filter((c) => c.createdBy && c.createdBy === user.userId);
+  }, [courses, user]);
+
   async function refreshCatalogAndProgress(currentUser = user) {
     if (!currentUser) return;
     const [courseList, progress] = await Promise.all([
@@ -85,8 +91,9 @@ export default function App() {
     ]);
     setCourses(courseList);
     setProgressMap(progress);
-    if (!lessonTargetCourseId && courseList.length > 0) {
-      setLessonTargetCourseId(courseList[0].courseId);
+    const owned = courseList.filter((c) => c.createdBy && c.createdBy === currentUser.userId);
+    if (owned.length > 0 && !owned.some((c) => c.courseId === lessonTargetCourseId)) {
+      setLessonTargetCourseId(owned[0].courseId);
     }
   }
 
@@ -99,7 +106,7 @@ export default function App() {
 
   useEffect(() => {
     if (!activeLesson) return;
-    setNotes(localStorage.getItem(`lumina_note_${activeLesson.lessonId}`) || '');
+    setNotes(localStorage.getItem(`elearning_note_${activeLesson.lessonId}`) || '');
   }, [activeLesson]);
 
   async function handleAuthSubmit(e) {
@@ -227,11 +234,21 @@ export default function App() {
       });
       setNewCourseFile(null);
       await refreshCatalogAndProgress();
-      setView('explore');
     } catch (err) {
       showToast(err.message || 'Failed to publish course.');
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleDeleteCourse(courseId, title) {
+    if (!window.confirm(`Remove your course "${title}"?`)) return;
+    try {
+      const res = await deleteInstructorCourse(user, courseId);
+      showToast(res.message || 'Course removed.');
+      await refreshCatalogAndProgress();
+    } catch (err) {
+      showToast(err.message || 'Could not remove course.');
     }
   }
 
@@ -277,6 +294,7 @@ export default function App() {
         c.title.toLowerCase().includes(q) ||
         (c.subtitle || '').toLowerCase().includes(q) ||
         (c.instructor || '').toLowerCase().includes(q) ||
+        (c.partner || '').toLowerCase().includes(q) ||
         (c.category || '').toLowerCase().includes(q);
       const matchesTab =
         view !== 'my-learning' ||
@@ -299,17 +317,17 @@ export default function App() {
       <div className="auth-split">
         <div className="auth-brand-panel">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
-            <div className="brand-mark" style={{ width: 44, height: 44, fontSize: 22 }}>
-              L
+            <div className="brand-mark" style={{ width: 44, height: 44, fontSize: 22, background: '#fff', color: '#09090b' }}>
+              E
             </div>
-            <span style={{ fontSize: 24, fontWeight: 800 }}>Lumina Learn</span>
+            <span style={{ fontSize: 24, fontWeight: 800 }}>E-Learning</span>
           </div>
           <h1 style={{ fontSize: 40, lineHeight: 1.15, marginBottom: 16 }}>
-            Learn cloud, AI & engineering at your own pace.
+            World-class university courses, engineered for focus.
           </h1>
-          <p style={{ fontSize: 16, opacity: 0.9, maxWidth: 460, lineHeight: 1.7 }}>
-            Stream HD video lectures, pass interactive quizzes, publish your own courses in
-            Instructor Studio, and earn verified PDF certificates powered by AWS.
+          <p style={{ fontSize: 16, color: '#d4d4d8', maxWidth: 460, lineHeight: 1.7 }}>
+            Learn from Harvard, Oxford, MIT, Stanford, Cambridge, and Yale faculty — or publish your
+            own video courses in Instructor Studio and earn verified PDF certificates.
           </p>
         </div>
 
@@ -320,12 +338,12 @@ export default function App() {
                 ? 'Create your account'
                 : authMode === 'confirm'
                 ? 'Verify your email'
-                : 'Welcome back'}
+                : 'Sign in to E-Learning'}
             </h2>
             <p style={{ margin: '0 0 20px', color: 'var(--ink-muted)', fontSize: 14 }}>
               {authMode === 'confirm'
                 ? 'Enter the 6-digit code sent to your inbox.'
-                : 'Sign in to access courses, quizzes, and Instructor Studio.'}
+                : 'Access courses, assessments, certificates, and Instructor Studio.'}
             </p>
 
             {isLiveAwsConfigured ? (
@@ -335,7 +353,7 @@ export default function App() {
                     <label className="field-label">Full name</label>
                     <input
                       className="input-field"
-                      placeholder="e.g. Malak Elhawary"
+                      placeholder="Your full name"
                       value={authForm.name}
                       onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
                       required
@@ -348,7 +366,7 @@ export default function App() {
                   <input
                     className="input-field"
                     type="email"
-                    placeholder="student@ecu.edu.eg"
+                    placeholder="name@university.edu"
                     value={authForm.email}
                     onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
                     required
@@ -415,7 +433,7 @@ export default function App() {
                     }}
                   >
                     {authMode === 'signin'
-                      ? 'New to Lumina? Create an account'
+                      ? 'New here? Create an account'
                       : 'Already have an account? Sign in'}
                   </button>
                 )}
@@ -424,7 +442,7 @@ export default function App() {
               <div className="form-stack">
                 <input
                   className="input-field"
-                  placeholder="Enter your name (e.g. Malak)"
+                  placeholder="Enter your name"
                   value={authForm.name}
                   onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
                 />
@@ -432,13 +450,14 @@ export default function App() {
                   className="btn btn-primary"
                   onClick={() =>
                     setUser({
-                      name: authForm.name.trim() || 'Malak',
-                      email: 'student@ecu.edu.eg',
+                      userId: 'preview-user',
+                      name: authForm.name.trim() || 'Student',
+                      email: 'student@university.edu',
                       mode: 'preview',
                     })
                   }
                 >
-                  Enter Learning Platform
+                  Enter E-Learning
                 </button>
               </div>
             )}
@@ -457,18 +476,17 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Coursera-style Top Navigation */}
       <header className="top-nav">
         <div className="nav-left">
           <button className="brand" onClick={() => setView('explore')}>
-            <span className="brand-mark">L</span>
-            <span className="brand-name">Lumina</span>
+            <span className="brand-mark">E</span>
+            <span className="brand-name">E-Learning</span>
           </button>
 
           <div className="search-box">
             <span className="search-icon">🔍</span>
             <input
-              placeholder="What do you want to learn?"
+              placeholder="Search Harvard, Oxford, MIT, Cloud..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -511,7 +529,7 @@ export default function App() {
       </header>
 
       <main className="container">
-        {/* EXPLORE & MY LEARNING VIEWS */}
+        {/* EXPLORE & MY LEARNING */}
         {(view === 'explore' || view === 'my-learning') && (
           <>
             {view === 'explore' && (
@@ -522,32 +540,31 @@ export default function App() {
                       fontSize: 12,
                       fontWeight: 700,
                       textTransform: 'uppercase',
-                      letterSpacing: 1.2,
-                      opacity: 0.85,
+                      letterSpacing: 1.4,
+                      color: '#a1a1aa',
                     }}
                   >
-                    Egyptian Chinese University • AWS Serverless Platform
+                    Harvard • Oxford • MIT • Stanford • Cambridge • Yale
                   </span>
                   <h1 style={{ fontSize: 34, margin: '8px 0 10px' }}>
                     Welcome back, {user.name}
                   </h1>
-                  <p style={{ margin: 0, opacity: 0.9, maxWidth: 520 }}>
-                    Build job-ready cloud, AI, and engineering skills — or switch to{' '}
-                    <strong>Instructor Studio</strong> to publish your own courses and upload videos
-                    to Amazon S3.
+                  <p style={{ margin: 0, color: '#d4d4d8', maxWidth: 520 }}>
+                    Master computer science, cloud engineering, and AI through structured lectures,
+                    graded quizzes, and verified certificates.
                   </p>
                   <div className="hero-stats">
                     <div className="stat-chip">
                       <strong>{courses.length}</strong>
-                      <span>Available Courses</span>
+                      <span>Courses</span>
                     </div>
                     <div className="stat-chip">
                       <strong>{totalCompletedLessons}</strong>
-                      <span>Lessons Finished</span>
+                      <span>Lessons Completed</span>
                     </div>
                     <div className="stat-chip">
                       <strong>{completedCoursesCount}</strong>
-                      <span>Certificates Earned</span>
+                      <span>Certificates</span>
                     </div>
                   </div>
                 </div>
@@ -558,11 +575,12 @@ export default function App() {
                       style={{
                         fontSize: 11,
                         fontWeight: 700,
-                        color: 'var(--brand-blue)',
+                        color: 'var(--ink-muted)',
                         textTransform: 'uppercase',
+                        letterSpacing: 0.8,
                       }}
                     >
-                      Continue where you left off
+                      Continue Learning • {featuredCourse.partner}
                     </span>
                     <h3 style={{ fontSize: 18, margin: '6px 0 4px' }}>{featuredCourse.title}</h3>
                     <p style={{ fontSize: 13, color: 'var(--ink-secondary)', margin: '0 0 12px' }}>
@@ -582,11 +600,8 @@ export default function App() {
                       >
                         Resume Course →
                       </button>
-                      <button
-                        className="btn btn-outline"
-                        onClick={() => setView('studio')}
-                      >
-                        + Teach
+                      <button className="btn btn-outline" onClick={() => setView('studio')}>
+                        Instructor
                       </button>
                     </div>
                   </div>
@@ -607,8 +622,8 @@ export default function App() {
               <h2 style={{ fontSize: 24, margin: 0 }}>
                 {view === 'my-learning' ? 'My Enrolled Courses' : 'Explore Courses'}
               </h2>
-              <button className="btn btn-ghost" onClick={() => setView('studio')}>
-                + Become an Instructor / Upload Video
+              <button className="btn btn-outline" onClick={() => setView('studio')}>
+                + Instructor Studio
               </button>
             </div>
 
@@ -626,7 +641,7 @@ export default function App() {
 
             {filteredCourses.length === 0 ? (
               <div className="card" style={{ textAlign: 'center', padding: 48 }}>
-                <h3>No courses match your filter yet</h3>
+                <h3>No courses match your filter</h3>
                 <p style={{ color: 'var(--ink-muted)' }}>
                   {view === 'my-learning'
                     ? 'Start watching any course from Explore to see it appear here.'
@@ -649,6 +664,7 @@ export default function App() {
                   const prog = progressMap[course.courseId];
                   const pct = prog?.percentComplete || 0;
                   const doneCount = prog?.completedLessons?.length || 0;
+                  const isOwnedByMe = Boolean(course.createdBy && course.createdBy === user.userId);
                   return (
                     <article key={course.courseId} className="course-card">
                       <div className="course-thumb-wrap">
@@ -668,7 +684,7 @@ export default function App() {
                       <div className="course-body">
                         <div>
                           <div className="partner-row">
-                            <span>{course.partner || 'Egyptian Chinese University'}</span>
+                            <span>{course.partner || 'University Course'}</span>
                             <span className="rating-badge">★ {course.rating || '4.9'}</span>
                           </div>
                           <h3 style={{ fontSize: 18, margin: '8px 0 6px' }}>{course.title}</h3>
@@ -706,13 +722,13 @@ export default function App() {
                             <span>{pct}% complete</span>
                           </div>
 
-                          <div style={{ display: 'flex', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                             <button
                               className="btn btn-primary"
                               style={{ flex: 1 }}
                               onClick={() => openLesson(course, course.lessons[0])}
                             >
-                              {doneCount > 0 ? 'Continue Learning' : 'Start Course'}
+                              {doneCount > 0 ? 'Continue' : 'Start Course'}
                             </button>
                             {pct >= 100 && (
                               <button
@@ -720,6 +736,14 @@ export default function App() {
                                 onClick={() => handleOpenCertificate(course)}
                               >
                                 Certificate
+                              </button>
+                            )}
+                            {isOwnedByMe && (
+                              <button
+                                className="btn btn-danger"
+                                onClick={() => handleDeleteCourse(course.courseId, course.title)}
+                              >
+                                Remove
                               </button>
                             )}
                           </div>
@@ -733,7 +757,7 @@ export default function App() {
           </>
         )}
 
-        {/* INSTRUCTOR STUDIO VIEW */}
+        {/* INSTRUCTOR STUDIO */}
         {view === 'studio' && (
           <div>
             <div style={{ marginBottom: 24 }}>
@@ -741,21 +765,60 @@ export default function App() {
                 style={{
                   fontSize: 12,
                   fontWeight: 700,
-                  color: 'var(--brand-blue)',
+                  color: 'var(--ink-muted)',
                   textTransform: 'uppercase',
+                  letterSpacing: 1,
                 }}
               >
-                Instructor Mode • Direct Amazon S3 Video Upload & DynamoDB Publishing
+                Instructor Studio • Amazon S3 & DynamoDB
               </span>
-              <h1 style={{ fontSize: 30, margin: '6px 0' }}>Instructor Studio</h1>
+              <h1 style={{ fontSize: 30, margin: '6px 0' }}>Manage Your Courses</h1>
               <p style={{ color: 'var(--ink-secondary)', margin: 0 }}>
-                Create a brand-new course or upload your own MP4 / YouTube video lessons directly
-                to AWS.
+                Publish your own courses, upload MP4 or YouTube lessons, and remove courses you
+                created. University catalog courses are protected and cannot be removed.
               </p>
             </div>
 
+            {/* Owned Courses Management */}
+            <div className="card" style={{ marginBottom: 24 }}>
+              <h2 style={{ fontSize: 18, marginBottom: 12 }}>
+                Your Published Courses ({myPublishedCourses.length})
+              </h2>
+              {myPublishedCourses.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-muted)' }}>
+                  You haven&apos;t published any courses yet. Create your first course below — once
+                  published, you can add lessons to it or remove it anytime.
+                </p>
+              ) : (
+                myPublishedCourses.map((c) => (
+                  <div key={c.courseId} className="owned-course-row">
+                    <div>
+                      <strong style={{ display: 'block', fontSize: 15 }}>{c.title}</strong>
+                      <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                        {c.category} • {c.level} • {(c.lessons || []).length} lessons
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        className="btn btn-outline"
+                        onClick={() => openLesson(c, c.lessons[0])}
+                      >
+                        Preview
+                      </button>
+                      <button
+                        className="btn btn-danger"
+                        onClick={() => handleDeleteCourse(c.courseId, c.title)}
+                      >
+                        Remove Course
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
             <div className="studio-grid">
-              {/* Card 1: Publish a New Course */}
+              {/* Card 1: Publish New Course */}
               <div className="card">
                 <h2 style={{ fontSize: 20, marginBottom: 14 }}>1. Publish a New Course</h2>
                 <form onSubmit={handleCreateCourse} className="form-stack">
@@ -763,7 +826,7 @@ export default function App() {
                     <label className="field-label">Course Title</label>
                     <input
                       className="input-field"
-                      placeholder="e.g. Kubernetes & Microservices on AWS"
+                      placeholder="e.g. Distributed Systems Engineering"
                       value={newCourseForm.title}
                       onChange={(e) =>
                         setNewCourseForm({ ...newCourseForm, title: e.target.value })
@@ -851,98 +914,105 @@ export default function App() {
                     />
                   </div>
                   <button className="btn btn-primary" type="submit" disabled={uploading}>
-                    {uploading ? 'Uploading & Publishing...' : 'Publish Course to AWS'}
+                    {uploading ? 'Uploading & Publishing...' : 'Publish Course'}
                   </button>
                 </form>
               </div>
 
-              {/* Card 2: Add a Video Lesson to an Existing Course */}
+              {/* Card 2: Add a Lesson ONLY to Your Own Courses */}
               <div className="card">
                 <h2 style={{ fontSize: 20, marginBottom: 14 }}>
-                  2. Add a Video Lesson to Existing Course
+                  2. Add Video Lesson to Your Course
                 </h2>
-                <form onSubmit={handleAddLesson} className="form-stack">
-                  <div>
-                    <label className="field-label">Select Course</label>
-                    <select
-                      className="select-field"
-                      value={lessonTargetCourseId}
-                      onChange={(e) => setLessonTargetCourseId(e.target.value)}
-                      required
-                    >
-                      {courses.map((c) => (
-                        <option key={c.courseId} value={c.courseId}>
-                          {c.title}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+                {myPublishedCourses.length === 0 ? (
+                  <p style={{ color: 'var(--ink-muted)', fontSize: 14 }}>
+                    Publish a course on the left first to add more video lessons to it. (You can
+                    only add lessons to courses you created.)
+                  </p>
+                ) : (
+                  <form onSubmit={handleAddLesson} className="form-stack">
                     <div>
-                      <label className="field-label">Lesson Title</label>
-                      <input
-                        className="input-field"
-                        placeholder="e.g. Live Demo: S3 + Lambda"
-                        value={newLessonForm.title}
-                        onChange={(e) =>
-                          setNewLessonForm({ ...newLessonForm, title: e.target.value })
-                        }
+                      <label className="field-label">Select Your Course</label>
+                      <select
+                        className="select-field"
+                        value={lessonTargetCourseId}
+                        onChange={(e) => setLessonTargetCourseId(e.target.value)}
                         required
-                      />
+                      >
+                        {myPublishedCourses.map((c) => (
+                          <option key={c.courseId} value={c.courseId}>
+                            {c.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+                      <div>
+                        <label className="field-label">Lesson Title</label>
+                        <input
+                          className="input-field"
+                          placeholder="e.g. Lecture 2: Architecture"
+                          value={newLessonForm.title}
+                          onChange={(e) =>
+                            setNewLessonForm({ ...newLessonForm, title: e.target.value })
+                          }
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="field-label">Minutes</label>
+                        <input
+                          className="input-field"
+                          type="number"
+                          min="1"
+                          value={newLessonForm.durationMin}
+                          onChange={(e) =>
+                            setNewLessonForm({ ...newLessonForm, durationMin: e.target.value })
+                          }
+                        />
+                      </div>
                     </div>
                     <div>
-                      <label className="field-label">Minutes</label>
+                      <label className="field-label">Lesson Summary</label>
                       <input
                         className="input-field"
-                        type="number"
-                        min="1"
-                        value={newLessonForm.durationMin}
+                        placeholder="Brief overview of this lecture"
+                        value={newLessonForm.summary}
                         onChange={(e) =>
-                          setNewLessonForm({ ...newLessonForm, durationMin: e.target.value })
+                          setNewLessonForm({ ...newLessonForm, summary: e.target.value })
                         }
                       />
                     </div>
-                  </div>
-                  <div>
-                    <label className="field-label">Lesson Summary</label>
-                    <input
-                      className="input-field"
-                      placeholder="Brief overview of what this video covers"
-                      value={newLessonForm.summary}
-                      onChange={(e) =>
-                        setNewLessonForm({ ...newLessonForm, summary: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="upload-box">
-                    <label className="field-label">Upload MP4 Video to Amazon S3</label>
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm"
-                      onChange={(e) => setNewLessonFile(e.target.files?.[0] || null)}
-                    />
-                    <div style={{ margin: '10px 0 6px', color: 'var(--ink-muted)' }}>
-                      — OR paste a YouTube / MP4 link —
+                    <div className="upload-box">
+                      <label className="field-label">Upload MP4 Video to Amazon S3</label>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm"
+                        onChange={(e) => setNewLessonFile(e.target.files?.[0] || null)}
+                      />
+                      <div style={{ margin: '10px 0 6px', color: 'var(--ink-muted)' }}>
+                        — OR paste a YouTube / MP4 link —
+                      </div>
+                      <input
+                        className="input-field"
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        value={newLessonForm.videoUrl}
+                        onChange={(e) =>
+                          setNewLessonForm({ ...newLessonForm, videoUrl: e.target.value })
+                        }
+                      />
                     </div>
-                    <input
-                      className="input-field"
-                      placeholder="https://www.youtube.com/watch?v=..."
-                      value={newLessonForm.videoUrl}
-                      onChange={(e) =>
-                        setNewLessonForm({ ...newLessonForm, videoUrl: e.target.value })
-                      }
-                    />
-                  </div>
-                  <button className="btn btn-success" type="submit" disabled={uploading}>
-                    {uploading ? 'Uploading Video...' : 'Upload & Add Lesson'}
-                  </button>
-                </form>
+                    <button className="btn btn-primary" type="submit" disabled={uploading}>
+                      {uploading ? 'Uploading Video...' : 'Upload & Add Lesson'}
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
           </div>
         )}
 
-        {/* COURSERA-STYLE COURSE THEATER */}
+        {/* COURSE THEATER */}
         {view === 'lesson' && activeCourse && activeLesson && (
           <div>
             <button
@@ -969,8 +1039,9 @@ export default function App() {
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: 'var(--brand-blue)',
-                      background: 'var(--brand-blue-soft)',
+                      color: 'var(--ink-primary)',
+                      background: 'var(--mono-soft)',
+                      border: '1px solid var(--border-light)',
                       padding: '4px 10px',
                       borderRadius: 999,
                     }}
@@ -978,7 +1049,7 @@ export default function App() {
                     {videoInfo?.deliveredVia || 'Video Stream'}
                   </span>
                   <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
-                    {activeLesson.durationMin} min • {activeCourse.instructor}
+                    {activeLesson.durationMin} min • {activeCourse.instructor} ({activeCourse.partner})
                   </span>
                 </div>
 
@@ -1021,7 +1092,7 @@ export default function App() {
                         : 'Mark as Complete'}
                     </button>
                     <button
-                      className="btn btn-success"
+                      className="btn btn-outline"
                       onClick={() => {
                         setQuizAnswers({});
                         setQuizResult(null);
@@ -1060,15 +1131,17 @@ export default function App() {
                     value={notes}
                     onChange={(e) => {
                       setNotes(e.target.value);
-                      localStorage.setItem(`lumina_note_${activeLesson.lessonId}`, e.target.value);
+                      localStorage.setItem(`elearning_note_${activeLesson.lessonId}`, e.target.value);
                     }}
                   />
                 )}
               </div>
 
-              {/* Right Course Syllabus Panel */}
               <aside className="card">
-                <h3 style={{ fontSize: 17, marginBottom: 4 }}>{activeCourse.title}</h3>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase' }}>
+                  {activeCourse.partner}
+                </span>
+                <h3 style={{ fontSize: 17, margin: '4px 0' }}>{activeCourse.title}</h3>
                 <div className="progress-track" style={{ margin: '10px 0 6px' }}>
                   <div
                     className="progress-fill"
@@ -1115,7 +1188,7 @@ export default function App() {
                 </button>
 
                 <button
-                  className="btn btn-success"
+                  className="btn btn-primary"
                   style={{ width: '100%' }}
                   disabled={(progressMap[activeCourse.courseId]?.percentComplete || 0) < 100}
                   onClick={() => handleOpenCertificate(activeCourse)}
@@ -1145,7 +1218,7 @@ export default function App() {
                 style={{
                   fontSize: 12,
                   fontWeight: 700,
-                  color: 'var(--brand-blue)',
+                  color: 'var(--ink-muted)',
                   textTransform: 'uppercase',
                 }}
               >
@@ -1201,7 +1274,7 @@ export default function App() {
                   {(progressMap[activeCourse.courseId]?.percentComplete || 0) >= 100 && (
                     <button
                       type="button"
-                      className="btn btn-success"
+                      className="btn btn-outline"
                       onClick={() => handleOpenCertificate(activeCourse)}
                     >
                       Claim Certificate →
@@ -1246,19 +1319,19 @@ export default function App() {
                   letterSpacing: 3,
                   fontSize: 12,
                   fontWeight: 700,
-                  color: 'var(--brand-blue)',
+                  color: 'var(--ink-secondary)',
                   textTransform: 'uppercase',
                   marginBottom: 20,
                 }}
               >
-                Lumina Learn • Verified Certificate of Completion
+                E-Learning • Verified Certificate of Completion
               </p>
               <p style={{ color: 'var(--ink-muted)', marginBottom: 6 }}>This certifies that</p>
               <h1 style={{ fontSize: 40, margin: '8px 0 16px' }}>{certificate.learnerName}</h1>
               <p style={{ color: 'var(--ink-muted)', marginBottom: 8 }}>
                 has successfully completed all lessons and graded assessments for
               </p>
-              <h2 style={{ fontSize: 26, color: 'var(--brand-blue)', marginBottom: 32 }}>
+              <h2 style={{ fontSize: 26, color: 'var(--ink-primary)', marginBottom: 32 }}>
                 {certificate.courseTitle}
               </h2>
 

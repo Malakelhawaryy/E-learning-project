@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
+const { GetCommand, PutCommand, DeleteCommand } = require('@aws-sdk/lib-dynamodb');
 const { PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { docClient, s3Client, jsonResponse, getUserFromEvent } = require('../lib/aws');
@@ -20,13 +20,44 @@ function slugify(str) {
 }
 
 exports.handler = async (event) => {
+  const method = event.requestContext?.http?.method || event.httpMethod;
   const path = event.rawPath || event.requestContext?.http?.path || '';
   const user = getUserFromEvent(event);
 
   try {
+    // 1. Delete a course (strictly restricted to the instructor who created it)
+    if (method === 'DELETE' && event.pathParameters?.courseId) {
+      const courseId = event.pathParameters.courseId;
+      const { Item: course } = await docClient.send(
+        new GetCommand({ TableName: COURSES_TABLE, Key: { courseId } })
+      );
+
+      if (!course) {
+        return jsonResponse(404, { message: 'Course not found.' });
+      }
+
+      if (!course.createdBy || course.createdBy !== user.userId) {
+        return jsonResponse(403, {
+          message: 'You can only remove courses that you created.',
+        });
+      }
+
+      await docClient.send(
+        new DeleteCommand({
+          TableName: COURSES_TABLE,
+          Key: { courseId },
+        })
+      );
+
+      return jsonResponse(200, {
+        deletedCourseId: courseId,
+        message: 'Course removed successfully.',
+      });
+    }
+
     const body = JSON.parse(event.body || '{}');
 
-    // 1. Generate a presigned S3 PUT URL for uploading a course MP4 video
+    // 2. Generate a presigned S3 PUT URL for uploading a course MP4 video
     if (path.endsWith('/instructor/upload-url')) {
       const { courseId = 'general', fileName = 'lesson.mp4', contentType = 'video/mp4' } = body;
       const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -49,7 +80,7 @@ exports.handler = async (event) => {
       });
     }
 
-    // 2. Add a lesson to an existing course
+    // 3. Add a lesson to an existing course (only courses created by this instructor)
     if (event.pathParameters?.courseId && path.includes('/lessons')) {
       const courseId = event.pathParameters.courseId;
       const { title, durationMin = 8, summary = '', s3Key = '', videoUrl = '' } = body;
@@ -64,6 +95,12 @@ exports.handler = async (event) => {
 
       if (!course) {
         return jsonResponse(404, { message: 'Course not found.' });
+      }
+
+      if (!course.createdBy || course.createdBy !== user.userId) {
+        return jsonResponse(403, {
+          message: 'You can only add lessons to courses that you created.',
+        });
       }
 
       const newLesson = {
@@ -89,11 +126,11 @@ exports.handler = async (event) => {
       return jsonResponse(200, {
         course: updatedCourse,
         lesson: newLesson,
-        message: 'Lesson added to course successfully!',
+        message: 'Lesson added to your course.',
       });
     }
 
-    // 3. Create a brand new course
+    // 4. Create a brand new course
     if (path.endsWith('/courses')) {
       const {
         title,
@@ -101,13 +138,10 @@ exports.handler = async (event) => {
         category = 'Cloud Computing',
         level = 'Beginner',
         thumbnail = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=80',
-        firstLessonTitle = 'Welcome & Course Overview',
-        firstLessonSummary = 'Introduction to the core topics you will master in this course.',
+        firstLessonTitle = 'Lesson 1: Introduction',
+        firstLessonSummary = 'Introduction to the core topics covered in this course.',
         firstLessonS3Key = '',
         firstLessonVideoUrl = '',
-        quizQuestion = '',
-        quizOptions = [],
-        quizCorrectIndex = 0,
       } = body;
 
       if (!title) {
@@ -117,13 +151,14 @@ exports.handler = async (event) => {
       const courseId = slugify(title);
       const newCourse = {
         courseId,
+        createdBy: user.userId,
         title: title.trim(),
-        subtitle: subtitle.trim() || 'Hands-on course created in Lumina Instructor Studio.',
+        subtitle: subtitle.trim() || 'Instructor-led course published on E-Learning.',
         category,
-        partner: 'Egyptian Chinese University',
+        partner: 'Instructor Course',
         instructor: user.name || 'Instructor',
         rating: 4.9,
-        learnersCount: '120',
+        learnersCount: '1',
         level,
         estimatedMinutes: 10,
         thumbnail,
@@ -141,32 +176,20 @@ exports.handler = async (event) => {
         ],
         quiz: {
           passingScore: 70,
-          questions:
-            quizQuestion && quizOptions.length >= 2
-              ? [
-                  {
-                    id: 'q1',
-                    prompt: quizQuestion.trim(),
-                    options: quizOptions,
-                    correctIndex: Number(quizCorrectIndex) || 0,
-                    praise: 'Great job! You got it right.',
-                    hint: 'Review the first lesson and try again.',
-                  },
-                ]
-              : [
-                  {
-                    id: 'q1',
-                    prompt: `Which statement best describes the main goal of "${title.trim()}"?`,
-                    options: [
-                      'Applying practical concepts through hands-on lessons',
-                      'Skipping all assessments',
-                      'Ignoring cloud security best practices',
-                    ],
-                    correctIndex: 0,
-                    praise: 'Spot on!',
-                    hint: 'Think about the core learning objective of this course.',
-                  },
-                ],
+          questions: [
+            {
+              id: 'q1',
+              prompt: `Which statement best describes the main goal of "${title.trim()}"?`,
+              options: [
+                'Applying practical concepts through structured video lessons',
+                'Skipping all assessments',
+                'Ignoring engineering best practices',
+              ],
+              correctIndex: 0,
+              praise: 'Correct!',
+              hint: 'Review the first lesson and try again.',
+            },
+          ],
         },
         createdAt: new Date().toISOString(),
       };
@@ -177,7 +200,7 @@ exports.handler = async (event) => {
 
       return jsonResponse(201, {
         course: newCourse,
-        message: 'Course published! Students can now enroll and watch.',
+        message: 'Course published successfully.',
       });
     }
 

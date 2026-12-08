@@ -18,31 +18,30 @@ function buildCertificatePdf({ learnerName, courseTitle, instructor, issuedDate,
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    // Warm cream background
-    doc.rect(0, 0, doc.page.width, doc.page.height).fill('#FAF8F5');
+    // Clean monochrome certificate styling
+    doc.rect(0, 0, doc.page.width, doc.page.height).fill('#FFFFFF');
 
-    // Outer & inner botanical borders
-    doc.lineWidth(3).strokeColor('#2D6A4F').rect(28, 28, doc.page.width - 56, doc.page.height - 56).stroke();
-    doc.lineWidth(1).strokeColor('#C26D3A').rect(38, 38, doc.page.width - 76, doc.page.height - 76).stroke();
+    doc.lineWidth(4).strokeColor('#0A0A0A').rect(28, 28, doc.page.width - 56, doc.page.height - 56).stroke();
+    doc.lineWidth(1).strokeColor('#71717A').rect(38, 38, doc.page.width - 76, doc.page.height - 76).stroke();
 
-    doc.fillColor('#2D6A4F').fontSize(14).text('LUMINA LEARN  •  CERTIFICATE OF COMPLETION', 0, 85, {
+    doc.fillColor('#18181B').fontSize(14).text('E-LEARNING  •  CERTIFICATE OF COMPLETION', 0, 85, {
       align: 'center',
       characterSpacing: 2,
     });
 
-    doc.fillColor('#6B7280').fontSize(13).text('This certifies with pride that', 0, 145, {
+    doc.fillColor('#52525B').fontSize(13).text('This certifies that', 0, 145, {
       align: 'center',
     });
 
-    doc.fillColor('#1F2937').fontSize(36).text(learnerName, 0, 178, {
+    doc.fillColor('#0A0A0A').fontSize(36).text(learnerName, 0, 178, {
       align: 'center',
     });
 
-    doc.fillColor('#6B7280').fontSize(13).text('has thoughtfully completed all lessons and assessments for', 0, 240, {
+    doc.fillColor('#52525B').fontSize(13).text('has successfully completed all lessons and assessments for', 0, 240, {
       align: 'center',
     });
 
-    doc.fillColor('#C26D3A').fontSize(24).text(courseTitle, 60, 275, {
+    doc.fillColor('#18181B').fontSize(24).text(courseTitle, 60, 275, {
       align: 'center',
       width: doc.page.width - 120,
     });
@@ -119,7 +118,7 @@ exports.generateCertificate = async (event) => {
       });
     }
 
-    const certificateId = `LUM-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const certificateId = `ELRN-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const issuedDate = new Date().toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',

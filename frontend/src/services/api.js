@@ -46,6 +46,7 @@ export async function signInWithCognito(email, password) {
   const payload = JSON.parse(atob(idToken.split('.')[1]));
   return {
     token: idToken,
+    userId: payload.sub,
     name: payload.name || email.split('@')[0],
     email: payload.email || email,
     mode: 'aws',
@@ -342,6 +343,20 @@ export async function createInstructorCourse(user, payload) {
   const existing = JSON.parse(localStorage.getItem('lumina_custom_courses') || '[]');
   localStorage.setItem('lumina_custom_courses', JSON.stringify([newCourse, ...existing]));
   return { course: newCourse, message: 'Course published!' };
+}
+
+export async function deleteInstructorCourse(user, courseId) {
+  if (user?.mode === 'aws') {
+    return apiFetch(`/courses/${courseId}`, {
+      method: 'DELETE',
+      token: user.token,
+    });
+  }
+
+  const existing = JSON.parse(localStorage.getItem('lumina_custom_courses') || '[]');
+  const next = existing.filter((c) => c.courseId !== courseId);
+  localStorage.setItem('lumina_custom_courses', JSON.stringify(next));
+  return { deletedCourseId: courseId, message: 'Course removed successfully.' };
 }
 
 export async function addInstructorLesson(user, courseId, payload) {
