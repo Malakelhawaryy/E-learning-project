@@ -47,8 +47,7 @@ jobs:
             --capabilities CAPABILITY_IAM \
             --parameter-overrides \
               EnvironmentName=prod \
-              AlertEmail="${{ secrets.ALERT_EMAIL }}" \
-              MonthlyBudgetLimitUSD=5
+              AlertEmail="${{ secrets.ALERT_EMAIL }}"
 
       - name: Read CloudFormation stack outputs
         id: stack
